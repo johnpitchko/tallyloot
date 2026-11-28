@@ -1,7 +1,9 @@
 import { Controller } from "@hotwired/stimulus";
 import ApexCharts from "apexcharts";
 import { formatCurrency } from "utils/currency";
-import { chartBase, gridTheme, xaxisLabels, yaxisLabels, legendTheme, CHART_COLORS } from "utils/chart_theme";
+import {
+  chartBase, gridTheme, xaxisLabels, yaxisLabels, legendTheme, CHART_COLORS, WHAT_IF_COLOR, WHAT_IF_DASH,
+} from "utils/chart_theme";
 
 // Connects to data-controller="chart"
 export default class extends Controller {
@@ -9,6 +11,7 @@ export default class extends Controller {
   static values = {
     labels: Array,
     accountData: Array,
+    whatIfAccountData: { type: Array, default: [] },
     users: Array,
   };
 
@@ -28,29 +31,32 @@ export default class extends Controller {
   getFilteredData() {
     const selectedUserId = this.userFilterTarget.value;
     const showOwnerNames = selectedUserId === "all";
+    const filteredAccounts = this.filterAccounts(this.accountDataValue, selectedUserId);
+    const netWorthData = this.sumAccounts(filteredAccounts);
 
-    let filteredAccounts;
-    if (selectedUserId === "all") {
-      filteredAccounts = this.accountDataValue;
-    } else {
-      const userId = parseInt(selectedUserId);
-      filteredAccounts = this.accountDataValue.filter(
-        (account) => account.user_id === userId,
-      );
-    }
+    const whatIfAccounts = this.filterAccounts(this.whatIfAccountDataValue, selectedUserId);
+    const whatIfData = this.whatIfAccountDataValue.length ? this.sumAccounts(whatIfAccounts) : null;
 
-    // Always calculate net worth from account data for consistency
-    const netWorthData = this.labelsValue.map((_, periodIndex) => {
-      return filteredAccounts.reduce((sum, account) => {
-        return sum + (account.data[periodIndex] || 0);
-      }, 0);
+    return { accountData: filteredAccounts, netWorthData, whatIfData, showOwnerNames };
+  }
+
+  filterAccounts(accounts, selectedUserId) {
+    if (selectedUserId === "all") return accounts;
+
+    const userId = parseInt(selectedUserId);
+    return accounts.filter((account) => account.user_id === userId);
+  }
+
+  // Always calculate net worth from account data for consistency
+  sumAccounts(accounts) {
+    return this.labelsValue.map((_, periodIndex) => {
+      return accounts.reduce((sum, account) => sum + (account.data[periodIndex] || 0), 0);
     });
-
-    return { accountData: filteredAccounts, netWorthData, showOwnerNames };
   }
 
   createChart() {
-    const { accountData, netWorthData, showOwnerNames } = this.getFilteredData();
+    const { accountData, netWorthData, whatIfData, showOwnerNames } = this.getFilteredData();
+    const whatIfSeries = whatIfData ? [{ name: "What-if", type: "line", data: whatIfData }] : [];
 
     // Build series: stacked bars per account + net worth line
     const series = [
@@ -60,19 +66,22 @@ export default class extends Controller {
         data: account.data,
       })),
       { name: "Net Worth", type: "line", data: netWorthData },
+      ...whatIfSeries,
     ];
 
     const numAccounts = accountData.length;
-    const strokeWidths = [...Array(numAccounts).fill(0), 3];
-    const fillOpacities = [...Array(numAccounts).fill(0.85), 0.2];
-    const fillTypes = [...Array(numAccounts).fill("solid"), "gradient"];
+    const numWhatIf = whatIfSeries.length;
+    const strokeWidths = [...Array(numAccounts).fill(0), 3, ...Array(numWhatIf).fill(3)];
+    const fillOpacities = [...Array(numAccounts).fill(0.85), 0.2, ...Array(numWhatIf).fill(1)];
+    const fillTypes = [...Array(numAccounts).fill("solid"), "gradient", ...Array(numWhatIf).fill("solid")];
+    const dashArray = [...Array(numAccounts + 1).fill(0), ...Array(numWhatIf).fill(WHAT_IF_DASH)];
 
     // Account bars cycle through palette; net worth line is always the primary green
     const accountColors = Array.from({ length: numAccounts }, (_, i) => CHART_COLORS[i % CHART_COLORS.length]);
-    const colors = [...accountColors, "#4ae087"];
+    const colors = [...accountColors, "#4ae087", ...Array(numWhatIf).fill(WHAT_IF_COLOR)];
 
     const options = {
-      chart: { ...chartBase, type: "line", height: 400, stacked: true },
+      chart: { ...chartBase, type: "line", height: 400, stacked: true, stackOnlyBar: true },
       series,
       xaxis: { categories: this.labelsValue, labels: xaxisLabels() },
       yaxis: { labels: yaxisLabels() },
@@ -107,7 +116,7 @@ export default class extends Controller {
           return html;
         },
       },
-      stroke: { width: strokeWidths, curve: "smooth" },
+      stroke: { width: strokeWidths, curve: "smooth", dashArray },
       plotOptions: { bar: { columnWidth: "60%" } },
       fill: {
         opacity: fillOpacities,

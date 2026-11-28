@@ -3,9 +3,12 @@ import { Controller } from "@hotwired/stimulus"
 // Remembers whether a <details> section is open, so the dashboard's input
 // panel keeps its layout when the page refreshes after a save.
 export default class extends Controller {
+  // A section that must show its content (an active what-if) ignores the saved state.
+  static values = { forceOpen: Boolean }
+
   connect() {
     const saved = this.read()
-    if (saved !== null) this.restore(saved === "open")
+    if (saved !== null && !this.forceOpenValue) this.restore(saved === "open")
     this.save = this.save.bind(this)
     this.element.addEventListener("toggle", this.save)
   }
