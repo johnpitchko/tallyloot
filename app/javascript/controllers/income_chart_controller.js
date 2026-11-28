@@ -1,7 +1,10 @@
 import { Controller } from "@hotwired/stimulus";
 import ApexCharts from "apexcharts";
 import { formatCurrency } from "utils/currency";
-import { chartBase, gridTheme, xaxisLabels, yaxisLabels, legendTheme, CHART_COLORS } from "utils/chart_theme";
+import { readViewState, writeViewState } from "utils/view_state";
+import {
+  chartBase, gridTheme, xaxisLabels, yaxisLabels, legendTheme, CHART_COLORS, WHAT_IF_COLOR, WHAT_IF_DASH,
+} from "utils/chart_theme";
 
 // Connects to data-controller="income-chart"
 export default class extends Controller {
@@ -18,13 +21,23 @@ export default class extends Controller {
     labels: Array,
     incomeData: Object,
     realIncomeData: Object,
+    whatIfIncomeData: { type: Object, default: {} },
+    whatIfRealIncomeData: { type: Object, default: {} },
     users: Array,
   };
 
   connect() {
-    this.mode = "nominal";
-    this.incomeView = "gross";
+    const saved = readViewState(this.element.id);
+    this.applyMode(saved.mode || "nominal");
+    this.applyIncomeView(saved.incomeView || "gross");
+    if (saved.user && [...this.userFilterTarget.options].some((o) => o.value === saved.user)) {
+      this.userFilterTarget.value = saved.user;
+    }
     this.createCharts();
+  }
+
+  saveViewState() {
+    writeViewState(this.element.id, { mode: this.mode, incomeView: this.incomeView, user: this.userFilterTarget.value });
   }
 
   disconnect() {
@@ -33,28 +46,39 @@ export default class extends Controller {
   }
 
   filter() {
+    this.saveViewState();
     this.destroyCharts();
     this.createCharts();
   }
 
   toggleDollars(event) {
-    this.mode = event.params.mode;
-    this.nominalBtnTarget.classList.toggle("is-selected", this.mode === "nominal");
-    this.nominalBtnTarget.classList.toggle("is-primary", this.mode === "nominal");
-    this.realBtnTarget.classList.toggle("is-selected", this.mode === "real");
-    this.realBtnTarget.classList.toggle("is-primary", this.mode === "real");
+    this.applyMode(event.params.mode);
+    this.saveViewState();
     this.destroyCharts();
     this.createCharts();
   }
 
+  applyMode(mode) {
+    this.mode = mode;
+    this.nominalBtnTarget.classList.toggle("is-selected", this.mode === "nominal");
+    this.nominalBtnTarget.classList.toggle("is-primary", this.mode === "nominal");
+    this.realBtnTarget.classList.toggle("is-selected", this.mode === "real");
+    this.realBtnTarget.classList.toggle("is-primary", this.mode === "real");
+  }
+
   toggleIncomeView(event) {
-    this.incomeView = event.params.view;
+    this.applyIncomeView(event.params.view);
+    this.saveViewState();
+    this.destroyCharts();
+    this.createCharts();
+  }
+
+  applyIncomeView(view) {
+    this.incomeView = view;
     this.grossBtnTarget.classList.toggle("is-selected", this.incomeView === "gross");
     this.grossBtnTarget.classList.toggle("is-primary", this.incomeView === "gross");
     this.netBtnTarget.classList.toggle("is-selected", this.incomeView === "net");
     this.netBtnTarget.classList.toggle("is-primary", this.incomeView === "net");
-    this.destroyCharts();
-    this.createCharts();
   }
 
   destroyCharts() {
@@ -63,8 +87,15 @@ export default class extends Controller {
   }
 
   getFilteredData() {
-    const selectedUserId = this.userFilterTarget.value;
     const incomeData = this.mode === "real" ? this.realIncomeDataValue : this.incomeDataValue;
+    const whatIfIncomeData = this.mode === "real" ? this.whatIfRealIncomeDataValue : this.whatIfIncomeDataValue;
+    const data = this.filterIncomeData(incomeData);
+    const whatIfTotal = whatIfIncomeData.total_income ? this.filterIncomeData(whatIfIncomeData).totalIncome : null;
+    return { ...data, whatIfTotal };
+  }
+
+  filterIncomeData(incomeData) {
+    const selectedUserId = this.userFilterTarget.value;
     const showOwnerNames = selectedUserId === "all";
     const showNet = this.incomeView === "net" && selectedUserId === "all";
 
@@ -91,6 +122,8 @@ export default class extends Controller {
         filteredEmployments.forEach((item) => { totalIncome[i] += item.data[i] || 0; });
         filteredPensions.forEach((item) => { totalIncome[i] += item.data[i] || 0; });
         filteredBenefits.forEach((item) => { totalIncome[i] += item.data[i] || 0; });
+        // Keep the gap for years this projection doesn't cover (see DashboardsController)
+        if (incomeData.total_income[i] === null) totalIncome[i] = null;
       }
     }
 
@@ -150,14 +183,16 @@ export default class extends Controller {
     this.createBreakdownChart(data);
   }
 
-  createSummaryChart({ totalIncome, incomeGoal, showNet }) {
+  createSummaryChart({ totalIncome, incomeGoal, showNet, whatIfTotal }) {
     const hasGoal = incomeGoal && incomeGoal.some((v) => v !== null && v > 0);
     const incomeName = showNet ? "Net Income" : "Total Income";
 
     const series = [
       { name: incomeName, data: totalIncome },
       ...(hasGoal ? [{ name: "Income Goal", data: incomeGoal }] : []),
+      ...(whatIfTotal ? [{ name: "What-if", data: whatIfTotal }] : []),
     ];
+    const extra = (hasGoal ? 1 : 0) + (whatIfTotal ? 1 : 0);
 
     const options = {
       chart: { ...chartBase, type: "line", height: 280 },
@@ -166,10 +201,14 @@ export default class extends Controller {
       yaxis: this.yaxisConfig(),
       grid: gridTheme,
       tooltip: this.tooltipConfig(),
-      stroke: { width: [3, ...(hasGoal ? [3] : [])], curve: "smooth", dashArray: 0 },
+      stroke: {
+        width: [3, ...Array(extra).fill(3)],
+        curve: "smooth",
+        dashArray: [0, ...(hasGoal ? [0] : []), ...(whatIfTotal ? [WHAT_IF_DASH] : [])],
+      },
       fill: {},
       legend: legendTheme(),
-      colors: ["#4ae087", ...(hasGoal ? ["#f59e0b"] : [])],
+      colors: ["#4ae087", ...(hasGoal ? ["#f59e0b"] : []), ...(whatIfTotal ? [WHAT_IF_COLOR] : [])],
       markers: { size: 0 },
     };
 

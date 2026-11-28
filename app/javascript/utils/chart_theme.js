@@ -11,6 +11,10 @@ export const chartBase = {
   foreColor: "#f5f5f5",
 };
 
+// The what-if projection is drawn as a dashed light line over the plan.
+export const WHAT_IF_COLOR = "#e5e7eb";
+export const WHAT_IF_DASH = 6;
+
 export const gridTheme = { borderColor: "#2f2f2f" };
 
 export function xaxisLabels() {

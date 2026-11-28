@@ -21,6 +21,15 @@ class SimulationTest < ActiveSupport::TestCase
     assert_equal @john.life_expectancy, sim_john.life_expectancy
   end
 
+  test 'no params: simulated periods estimate tax with the household province' do
+    @household.update!(province: 'AB')
+    period = Simulation.new(@household, {}).projection.periods.find { |p| p.taxable_income.positive? }
+
+    assert_equal Projection::Household.from_household(@household).periods.find { |p| p.year == period.year }
+                   .after_tax_income,
+                 period.after_tax_income
+  end
+
   test 'no params: projection produces periods' do
     periods = Simulation.new(@household, {}).projection.periods
     assert periods.any?, 'Expected at least one period'

@@ -21,7 +21,7 @@
 # rather than firing an extra DB query for the original AR user.
 #
 class Simulation
-  SimHousehold = Struct.new(:retirement_income_goal, :users) do
+  SimHousehold = Struct.new(:retirement_income_goal, :users, :province) do
     def retired_as_of?(year) = users.any? { |u| u.retired_as_of?(year) }
     def fully_retired_as_of?(year) = users.any? && users.all? { |u| u.retired_as_of?(year) }
     def eldest_user = users.min_by(&:birth_date)
@@ -57,7 +57,7 @@ class Simulation
 
   def sim_household
     income_goal = @params[:retirement_income_goal].presence&.to_i || @household.retirement_income_goal
-    SimHousehold.new(income_goal, sim_users)
+    SimHousehold.new(income_goal, sim_users, @household.province)
   end
 
   def sim_portfolio

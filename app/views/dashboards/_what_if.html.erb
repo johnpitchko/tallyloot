@@ -1,0 +1,73 @@
+<%# Household-wide what-if levers. Changing one reloads only the results frame
+    and puts the levers in the URL, so a save in the input panel keeps them. %>
+<% retire_choices = { -2 => "−2", -1 => "−1", 0 => "Plan", 1 => "+1", 2 => "+2" } %>
+
+<div class="box p-0 workspace-inputs mt-4" id="what_if_box">
+  <details class="workspace-section" id="what_if_panel" data-controller="disclosure"
+           data-disclosure-force-open-value="<%= what_if.active? %>" <%= "open" if what_if.active? %>>
+    <summary class="workspace-section-summary">
+      <span class="has-text-weight-semibold">What If?</span>
+      <span class="has-text-grey is-size-7" id="what_if_status">Household-wide, not saved</span>
+    </summary>
+
+    <div class="workspace-section-body">
+      <%= form_with url: dashboard_path, method: :get, id: "what_if_form",
+            data: { controller: "simulation-form", turbo_frame: "workspace_results", turbo_action: "advance",
+                    action: "change->simulation-form#schedule input->simulation-form#schedule" } do %>
+
+        <% if what_if.retire_lever? %>
+          <div class="field" id="what_if_retire_shift">
+            <p class="label is-small" id="what_if_retire_label">Retire</p>
+            <div class="buttons has-addons are-small what-if-choices" id="what_if_retire_choices">
+              <% retire_choices.each do |value, label| %>
+                <label class="button" id="what_if_retire_<%= value %>">
+                  <input type="radio" name="retire" value="<%= value %>" id="what_if_retire_input_<%= value %>"
+                         <%= "checked" if what_if.retire_shift == value %>>
+                  <%= label %>
+                </label>
+              <% end %>
+            </div>
+            <p class="help" id="what_if_retire_help">Years earlier or later, for everyone still working.</p>
+          </div>
+        <% end %>
+
+        <% if what_if.save_lever? %>
+          <div class="field" id="what_if_save_delta" data-controller="range-output">
+            <label class="label is-small" for="what_if_save">
+              Save <output class="has-text-weight-normal" id="what_if_save_value" data-range-output-target="output"></output>
+            </label>
+            <input type="range" class="what-if-range" id="what_if_save" name="save"
+                   min="<%= -HouseholdWhatIf::SAVE_LIMIT %>" max="<%= HouseholdWhatIf::SAVE_LIMIT %>"
+                   step="<%= HouseholdWhatIf::SAVE_STEP %>" value="<%= what_if.save_delta %>"
+                   data-range-output-target="input" data-action="input->range-output#update">
+            <p class="help" id="what_if_save_help">More or less each month, for the whole household.</p>
+          </div>
+        <% end %>
+
+        <% { cpp: ["CPP at", HouseholdWhatIf::CPP_AGES, what_if.cpp_age, what_if.cpp_lever?],
+             oas: ["OAS at", HouseholdWhatIf::OAS_AGES, what_if.oas_age, what_if.oas_lever?] }.each do |key, (title, ages, selected, shown)| %>
+          <% next unless shown %>
+          <div class="field" id="what_if_<%= key %>_age">
+            <p class="label is-small" id="what_if_<%= key %>_label"><%= title %></p>
+            <div class="buttons has-addons are-small what-if-choices" id="what_if_<%= key %>_choices">
+              <label class="button" id="what_if_<%= key %>_plan">
+                <input type="radio" name="<%= key %>" value="" id="what_if_<%= key %>_input_plan" <%= "checked" if selected.nil? %>>
+                Plan
+              </label>
+              <% ages.each do |age| %>
+                <label class="button" id="what_if_<%= key %>_<%= age %>">
+                  <input type="radio" name="<%= key %>" value="<%= age %>" id="what_if_<%= key %>_input_<%= age %>"
+                         <%= "checked" if selected == age %>>
+                  <%= age %>
+                </label>
+              <% end %>
+            </div>
+          </div>
+        <% end %>
+
+        <%= link_to "Reset", dashboard_path, id: "what_if_reset", class: "button is-light is-small",
+              data: { turbo_frame: "_top" } %>
+      <% end %>
+    </div>
+  </details>
+</div>

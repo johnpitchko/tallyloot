@@ -1006,3 +1006,21 @@ a:hover {
   padding: 0.5rem 0;
   border-top: 1px solid var(--bulma-border-weak);
 }
+
+/* What-If panel: radio choices shown as a segmented button group */
+.what-if-choices input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.what-if-choices .button:has(input:checked) {
+  background-color: var(--bulma-primary);
+  border-color: var(--bulma-primary);
+  color: var(--bulma-primary-invert);
+}
+
+.what-if-range {
+  width: 100%;
+  accent-color: var(--bulma-primary);
+}
