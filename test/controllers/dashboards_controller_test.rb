@@ -129,4 +129,38 @@ class DashboardsControllerTest < ActionDispatch::IntegrationTest
 
     assert_select '#summary_what_if_change', count: 0
   end
+
+  # ─── What-if panel ───────────────────────────────────────────────────────────
+
+  test 'what-if panel renders collapsed with plan selected' do
+    sign_in
+    get dashboard_path
+
+    assert_select '#what_if_panel:not([open])'
+    assert_select '#what_if_form input[name=retire][value="0"][checked]'
+    assert_select '#what_if_save_delta input[name=save][value="0"]'
+  end
+
+  test 'what-if panel opens and reflects active levers' do
+    sign_in
+    get dashboard_path(retire: 2, cpp: 70)
+
+    assert_select '#what_if_panel[open]'
+    assert_select '#what_if_form input[name=retire][value="2"][checked]'
+    assert_select '#what_if_form input[name=cpp][value="70"][checked]'
+  end
+
+  test 'what-if panel hides rows the household cannot use' do
+    Benefit.where(user: @user.household.users).destroy_all
+    sign_in
+    get dashboard_path
+
+    assert_select '#what_if_cpp_age', count: 0
+    assert_select '#what_if_oas_age', count: 0
+
+    sign_in users(:retired_user_bob)
+    get dashboard_path
+
+    assert_select '#what_if_retire_shift', count: 0
+  end
 end

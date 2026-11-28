@@ -13,6 +13,7 @@
   <div class="columns is-desktop">
     <div class="column is-5-desktop is-4-widescreen">
       <%= render "inputs", household: @household %>
+      <%= render "what_if", what_if: @what_if %>
     </div>
 
     <%= turbo_frame_tag "workspace_results", class: "column", target: "_top" do %>
