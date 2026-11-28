@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus";
 import ApexCharts from "apexcharts";
 import { formatCurrency } from "utils/currency";
+import { readViewState, writeViewState } from "utils/view_state";
 import {
   chartBase, gridTheme, xaxisLabels, yaxisLabels, legendTheme, CHART_COLORS, WHAT_IF_COLOR, WHAT_IF_DASH,
 } from "utils/chart_theme";
@@ -26,9 +27,17 @@ export default class extends Controller {
   };
 
   connect() {
-    this.mode = "nominal";
-    this.incomeView = "gross";
+    const saved = readViewState(this.element.id);
+    this.applyMode(saved.mode || "nominal");
+    this.applyIncomeView(saved.incomeView || "gross");
+    if (saved.user && [...this.userFilterTarget.options].some((o) => o.value === saved.user)) {
+      this.userFilterTarget.value = saved.user;
+    }
     this.createCharts();
+  }
+
+  saveViewState() {
+    writeViewState(this.element.id, { mode: this.mode, incomeView: this.incomeView, user: this.userFilterTarget.value });
   }
 
   disconnect() {
@@ -37,28 +46,39 @@ export default class extends Controller {
   }
 
   filter() {
+    this.saveViewState();
     this.destroyCharts();
     this.createCharts();
   }
 
   toggleDollars(event) {
-    this.mode = event.params.mode;
-    this.nominalBtnTarget.classList.toggle("is-selected", this.mode === "nominal");
-    this.nominalBtnTarget.classList.toggle("is-primary", this.mode === "nominal");
-    this.realBtnTarget.classList.toggle("is-selected", this.mode === "real");
-    this.realBtnTarget.classList.toggle("is-primary", this.mode === "real");
+    this.applyMode(event.params.mode);
+    this.saveViewState();
     this.destroyCharts();
     this.createCharts();
   }
 
+  applyMode(mode) {
+    this.mode = mode;
+    this.nominalBtnTarget.classList.toggle("is-selected", this.mode === "nominal");
+    this.nominalBtnTarget.classList.toggle("is-primary", this.mode === "nominal");
+    this.realBtnTarget.classList.toggle("is-selected", this.mode === "real");
+    this.realBtnTarget.classList.toggle("is-primary", this.mode === "real");
+  }
+
   toggleIncomeView(event) {
-    this.incomeView = event.params.view;
+    this.applyIncomeView(event.params.view);
+    this.saveViewState();
+    this.destroyCharts();
+    this.createCharts();
+  }
+
+  applyIncomeView(view) {
+    this.incomeView = view;
     this.grossBtnTarget.classList.toggle("is-selected", this.incomeView === "gross");
     this.grossBtnTarget.classList.toggle("is-primary", this.incomeView === "gross");
     this.netBtnTarget.classList.toggle("is-selected", this.incomeView === "net");
     this.netBtnTarget.classList.toggle("is-primary", this.incomeView === "net");
-    this.destroyCharts();
-    this.createCharts();
   }
 
   destroyCharts() {

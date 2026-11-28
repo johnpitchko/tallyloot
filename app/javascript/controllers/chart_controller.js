@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus";
 import ApexCharts from "apexcharts";
 import { formatCurrency } from "utils/currency";
+import { readViewState, writeViewState } from "utils/view_state";
 import {
   chartBase, gridTheme, xaxisLabels, yaxisLabels, legendTheme, CHART_COLORS, WHAT_IF_COLOR, WHAT_IF_DASH,
 } from "utils/chart_theme";
@@ -16,6 +17,10 @@ export default class extends Controller {
   };
 
   connect() {
+    const saved = readViewState(this.element.id);
+    if (saved.user && [...this.userFilterTarget.options].some((o) => o.value === saved.user)) {
+      this.userFilterTarget.value = saved.user;
+    }
     this.createChart();
   }
 
@@ -24,6 +29,7 @@ export default class extends Controller {
   }
 
   filter() {
+    writeViewState(this.element.id, { user: this.userFilterTarget.value });
     this.chart?.destroy();
     this.createChart();
   }

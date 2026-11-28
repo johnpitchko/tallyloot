@@ -10,10 +10,14 @@
 # Any other value means "plan" for that lever. Retired people keep their age,
 # and a shift never moves a retirement before the person's current age.
 #
+# Benefits already being paid can't be re-timed, so the CPP/OAS levers only
+# touch benefits that start in a future year.
+#
 # WhatIf refuses a benefit that starts before retirement. When a chosen CPP/OAS
-# age would do that, the benefit starts at retirement instead (capped at the
-# benefit's latest start age) and #notes explains the change. Conflicts the cap
-# can't resolve are left for WhatIf#warnings.
+# age would do that (or is below the person's current age), the benefit starts
+# at the later of the two instead, capped at the benefit's latest start age, and
+# #notes explains the change. Conflicts the cap can't resolve are left for
+# WhatIf#warnings.
 class HouseholdWhatIf
   RETIRE_SHIFTS = (-2..2)
   SAVE_LIMIT = 500
@@ -21,8 +25,14 @@ class HouseholdWhatIf
   CPP_AGES = [60, 65, 70].freeze
   OAS_AGES = [65, 70].freeze
 
-  Note = Data.define(:benefit, :start_age) do
-    def text = "#{benefit.user.name}'s #{benefit.name} starts at #{start_age}, at retirement."
+  # reason is :retirement (moved to the what-if retirement age) or :current_age
+  # (the person is already past the chosen age).
+  Note = Data.define(:benefit, :start_age, :reason) do
+    def text
+      name = benefit.user.name
+      when_text = reason == :current_age ? "#{name}'s age now" : 'at retirement'
+      "#{name}'s #{benefit.name} starts at #{start_age}, #{when_text}."
+    end
   end
 
   attr_reader :retire_shift, :save_delta, :cpp_age, :oas_age
@@ -38,8 +48,8 @@ class HouseholdWhatIf
 
   def retire_lever? = working_users.any?
   def save_lever? = savers.any?
-  def cpp_lever? = household_benefits.any? { |b| b.is_a?(Benefit::Cpp) }
-  def oas_lever? = household_benefits.any? { |b| b.is_a?(Benefit::Oas) }
+  def cpp_lever? = adjustable_benefits.any? { |b| b.is_a?(Benefit::Cpp) }
+  def oas_lever? = adjustable_benefits.any? { |b| b.is_a?(Benefit::Oas) }
 
   def retirement_age_for(user)
     return user.retirement_age unless working_users.include?(user)
@@ -61,7 +71,9 @@ class HouseholdWhatIf
   def notes
     @notes ||= benefit_overrides.filter_map do |id, age|
       benefit = household_benefits.find { |b| b.id.to_s == id }
-      Note.new(benefit:, start_age: age) if age > chosen_age(benefit) && age >= retirement_age_for(benefit.user)
+      next unless age > chosen_age(benefit) && age >= earliest_benefit_age(benefit.user)
+
+      Note.new(benefit:, start_age: age, reason: note_reason(benefit.user))
     end
   end
 
@@ -90,6 +102,17 @@ class HouseholdWhatIf
   def working_users = @working_users ||= users.reject { |u| u.retired_as_of?(current_year) }
   def savers = @savers ||= users.select { |u| u.accounts.any? }
   def household_benefits = @household_benefits ||= @household.benefits.includes(:user).to_a
+  def current_age(user) = user.age_in_year(current_year)
+
+  # A benefit already being paid can't be re-timed, so only future starts are levers.
+  def adjustable_benefits
+    @adjustable_benefits ||= household_benefits.select { |b| b.start_year > current_year }
+  end
+
+  def note_reason(user) = current_age(user) > retirement_age_for(user) ? :current_age : :retirement
+
+  # A benefit can't start before retirement or before the person's current age.
+  def earliest_benefit_age(user) = [retirement_age_for(user), current_age(user)].max
 
   def retirement_changed?
     working_users.any? { |u| retirement_age_for(u) != u.retirement_age }
@@ -120,12 +143,12 @@ class HouseholdWhatIf
   end
 
   def benefit_overrides
-    @benefit_overrides ||= household_benefits.each_with_object({}) do |benefit, h|
+    @benefit_overrides ||= adjustable_benefits.each_with_object({}) do |benefit, h|
       age = chosen_age(benefit)
       next unless age
 
-      retirement_age = retirement_age_for(benefit.user)
-      h[benefit.id.to_s] = age < retirement_age ? [retirement_age, benefit.latest_start_age].min : age
+      earliest = earliest_benefit_age(benefit.user)
+      h[benefit.id.to_s] = age < earliest ? [earliest, benefit.latest_start_age].min : age
     end
   end
 

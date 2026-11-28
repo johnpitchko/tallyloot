@@ -28,8 +28,8 @@
         <div class="notification is-warning is-light" id="what_if_warnings">
           <p class="mb-2"><strong>Invalid age selection</strong></p>
           <ul>
-            <% @what_if.warnings.each do |warning| %>
-              <li><%= warning %></li>
+            <% @what_if.warnings.each_with_index do |warning, i| %>
+              <li id="what_if_warning_<%= i %>"><%= warning %></li>
             <% end %>
           </ul>
           <p class="mt-2 has-text-grey">The chart below shows your current plan.</p>

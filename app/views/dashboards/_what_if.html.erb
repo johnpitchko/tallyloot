@@ -17,16 +17,17 @@
 
         <% if what_if.retire_lever? %>
           <div class="field" id="what_if_retire_shift">
-            <p class="label is-small">Retire</p>
-            <div class="buttons has-addons are-small what-if-choices">
+            <p class="label is-small" id="what_if_retire_label">Retire</p>
+            <div class="buttons has-addons are-small what-if-choices" id="what_if_retire_choices">
               <% retire_choices.each do |value, label| %>
                 <label class="button" id="what_if_retire_<%= value %>">
-                  <input type="radio" name="retire" value="<%= value %>" <%= "checked" if what_if.retire_shift == value %>>
+                  <input type="radio" name="retire" value="<%= value %>" id="what_if_retire_input_<%= value %>"
+                         <%= "checked" if what_if.retire_shift == value %>>
                   <%= label %>
                 </label>
               <% end %>
             </div>
-            <p class="help">Years earlier or later, for everyone still working.</p>
+            <p class="help" id="what_if_retire_help">Years earlier or later, for everyone still working.</p>
           </div>
         <% end %>
 
@@ -39,7 +40,7 @@
                    min="<%= -HouseholdWhatIf::SAVE_LIMIT %>" max="<%= HouseholdWhatIf::SAVE_LIMIT %>"
                    step="<%= HouseholdWhatIf::SAVE_STEP %>" value="<%= what_if.save_delta %>"
                    data-range-output-target="input" data-action="input->range-output#update">
-            <p class="help">More or less each month, for the whole household.</p>
+            <p class="help" id="what_if_save_help">More or less each month, for the whole household.</p>
           </div>
         <% end %>
 
@@ -47,15 +48,16 @@
              oas: ["OAS at", HouseholdWhatIf::OAS_AGES, what_if.oas_age, what_if.oas_lever?] }.each do |key, (title, ages, selected, shown)| %>
           <% next unless shown %>
           <div class="field" id="what_if_<%= key %>_age">
-            <p class="label is-small"><%= title %></p>
-            <div class="buttons has-addons are-small what-if-choices">
+            <p class="label is-small" id="what_if_<%= key %>_label"><%= title %></p>
+            <div class="buttons has-addons are-small what-if-choices" id="what_if_<%= key %>_choices">
               <label class="button" id="what_if_<%= key %>_plan">
-                <input type="radio" name="<%= key %>" value="" <%= "checked" if selected.nil? %>>
+                <input type="radio" name="<%= key %>" value="" id="what_if_<%= key %>_input_plan" <%= "checked" if selected.nil? %>>
                 Plan
               </label>
               <% ages.each do |age| %>
                 <label class="button" id="what_if_<%= key %>_<%= age %>">
-                  <input type="radio" name="<%= key %>" value="<%= age %>" <%= "checked" if selected == age %>>
+                  <input type="radio" name="<%= key %>" value="<%= age %>" id="what_if_<%= key %>_input_<%= age %>"
+                         <%= "checked" if selected == age %>>
                   <%= age %>
                 </label>
               <% end %>

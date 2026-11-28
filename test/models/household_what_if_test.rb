@@ -148,4 +148,26 @@ class HouseholdWhatIfTest < ActiveSupport::TestCase
 
     assert_operator what_if(save: 500).projection.periods.last.net_worth, :>, plan
   end
+
+  # ─── Benefits already being paid ─────────────────────────────────────────────
+
+  test 'benefits already being paid are not re-timed' do
+    wi = what_if(households(:retired), cpp: 70, oas: 70)
+
+    assert_not wi.cpp_lever?
+    assert_not wi.oas_lever?
+    assert_not wi.active?
+    assert_empty wi.what_if_params[:benefits]
+  end
+
+  test 'a chosen benefit age is floored at the current age' do
+    current_year = Time.zone.now.year
+    @john.update!(birth_date: Date.new(current_year - 67, 1, 1), retirement_age: 65)
+    @cpp_john.update!(start_age: 70)
+    wi = what_if(cpp: 65)
+
+    assert wi.cpp_lever?
+    assert_equal 67, wi.what_if_params[:benefits][@cpp_john.id.to_s][:start_age]
+    assert_equal ["John's CPP starts at 67, John's age now."], wi.notes.map(&:text)
+  end
 end
