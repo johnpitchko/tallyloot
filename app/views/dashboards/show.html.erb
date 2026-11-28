@@ -15,15 +15,38 @@
       <%= render "inputs", household: @household %>
     </div>
 
-    <div class="column" id="workspace_results">
+    <%= turbo_frame_tag "workspace_results", class: "column", target: "_top" do %>
+      <%# While a what-if is shown, the headline and cards show its numbers and the change vs the plan. %>
+      <% shown = @what_if_summary || @summary %>
+
+      <% @what_if.notes.each do |note| %>
+        <div class="notification is-info is-light py-3" id="what_if_note_benefit_<%= note.benefit.id %>"><%= note.text %></div>
+      <% end %>
+
+      <% if @what_if.active? && !@what_if_shown %>
+        <div class="notification is-warning is-light" id="what_if_warnings">
+          <p class="mb-2"><strong>Invalid age selection</strong></p>
+          <ul>
+            <% @what_if.warnings.each do |warning| %>
+              <li><%= warning %></li>
+            <% end %>
+          </ul>
+          <p class="mt-2 has-text-grey">The chart below shows your current plan.</p>
+        </div>
+      <% end %>
+
       <section class="mb-5" id="summary_headline">
         <p class="has-text-grey is-italic">
           Household net worth when <%= @household.users.size > 1 ? "the first of you retires" : "you retire" %>,
-          <%= @summary[:retirement_year] %>
+          <%= shown[:retirement_year] %>
         </p>
         <p class="title is-1 mb-1" id="summary_retirement_net_worth">
-          <%= number_to_currency(@summary[:retirement_net_worth], precision: 0) %>
+          <%= number_to_currency(shown[:retirement_net_worth], precision: 0) %>
         </p>
+        <% if @what_if_summary %>
+          <%= what_if_money_change("summary_what_if_change",
+                @what_if_summary[:retirement_net_worth] - @summary[:retirement_net_worth]) %>
+        <% end %>
         <p class="has-text-grey is-size-7">Future dollars</p>
       </section>
 
@@ -37,20 +60,28 @@
         <div class="column is-half-mobile">
           <div class="box summary-card" id="summary_years_to_retirement">
             <p class="heading">Years to Retirement</p>
-            <% if @summary[:years_to_retirement] && @summary[:years_to_retirement] > 0 %>
-              <p class="title is-4"><%= @summary[:years_to_retirement] %></p>
+            <% if shown[:years_to_retirement] && shown[:years_to_retirement] > 0 %>
+              <p class="title is-4"><%= shown[:years_to_retirement] %></p>
             <% else %>
               <p class="title is-4">Retired</p>
+            <% end %>
+            <% if @what_if_summary %>
+              <%= what_if_years_change("summary_years_to_retirement_change",
+                    @what_if_summary[:years_to_retirement].to_i - @summary[:years_to_retirement].to_i) %>
             <% end %>
           </div>
         </div>
         <div class="column is-half-mobile">
           <div class="box summary-card" id="summary_retirement_income">
             <p class="heading">Avg. Retirement Income</p>
-            <% if @summary[:avg_retirement_income].positive? %>
-              <p class="title is-4"><%= number_to_currency(@summary[:avg_retirement_income], precision: 0) %></p>
+            <% if shown[:avg_retirement_income].positive? %>
+              <p class="title is-4"><%= number_to_currency(shown[:avg_retirement_income], precision: 0) %></p>
             <% else %>
               <p class="title is-4 has-text-grey">—</p>
+            <% end %>
+            <% if @what_if_summary %>
+              <%= what_if_money_change("summary_retirement_income_change",
+                    @what_if_summary[:avg_retirement_income] - @summary[:avg_retirement_income]) %>
             <% end %>
             <p class="is-size-7 has-text-grey">per year, today's $</p>
           </div>
@@ -75,6 +106,7 @@
           data-controller="chart"
           data-chart-labels-value="<%= @periods.map(&:year).to_json %>"
           data-chart-account-data-value="<%= @account_data.to_json %>"
+          <% if @what_if_account_data %>data-chart-what-if-account-data-value="<%= @what_if_account_data.to_json %>"<% end %>
           data-chart-users-value="<%= @users_for_filter.to_json %>"
         >
           <div class="level">
@@ -106,9 +138,13 @@
           class="box"
           id="income_projection"
           data-controller="income-chart"
-          data-income-chart-labels-value="<%= @income_periods.map(&:year).to_json %>"
+          data-income-chart-labels-value="<%= @income_labels.to_json %>"
           data-income-chart-income-data-value="<%= @income_data.to_json %>"
           data-income-chart-real-income-data-value="<%= @real_income_data.to_json %>"
+          <% if @what_if_income_data %>
+            data-income-chart-what-if-income-data-value="<%= @what_if_income_data.to_json %>"
+            data-income-chart-what-if-real-income-data-value="<%= @what_if_real_income_data.to_json %>"
+          <% end %>
           data-income-chart-users-value="<%= @users_for_filter.to_json %>"
         >
           <div class="level">
@@ -213,6 +249,6 @@
           <div id="crossover_chart_container" data-crossover-chart-target="chartContainer"></div>
         </div>
       </section>
-    </div>
+    <% end %>
   </div>
 </div>
