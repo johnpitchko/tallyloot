@@ -127,7 +127,7 @@ class DashboardsController < ApplicationController
   def prepare_real_income_data(periods_by_year)
     data = build_income_data(periods_by_year) { |period, amount| round_to_nearest_thousand(period.deflate(amount)) }
     # Override income_goal: use real_income_goal directly (matches Income details table "Real" column)
-    data[:income_goal] = build_income_goal_data(periods_by_year) { |period| period.real_income_goal }
+    data[:income_goal] = build_income_goal_data(periods_by_year, &:real_income_goal)
     data
   end
 
